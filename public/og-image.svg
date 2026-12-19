@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" fill="none" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="background" x1="155" x2="1084" y1="43" y2="628" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#171b25"/>
+      <stop offset="1" stop-color="#0b0d12"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="320" x2="809" y1="203" y2="479" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#c4b5fd"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 351 -449 0 943 0)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8b5cf6" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#background)" d="M0 0h1200v630H0z"/>
+  <path fill="url(#glow)" d="M0 0h1200v630H0z"/>
+  <rect x="76" y="74" width="1048" height="482" rx="28" stroke="#fff" stroke-opacity=".09"/>
+  <circle cx="159" cy="167" r="28" fill="#171b25" stroke="#8b5cf6" stroke-opacity=".6"/>
+  <path d="M147 151h25v7h-17v8h16v7h-16v8h17v7h-25v-37Z" fill="url(#accent)"/>
+  <circle cx="180" cy="149" r="3" fill="#c4b5fd"/>
+  <text x="144" y="308" fill="#f3f1fa" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="700" letter-spacing="-3">Emna Khelifi</text>
+  <text x="148" y="365" fill="url(#accent)" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="600">Final-Year Software Architecture Engineering Student</text>
+  <path d="M148 405h160" stroke="#8b5cf6" stroke-linecap="round" stroke-width="3"/>
+  <text x="148" y="460" fill="#a5a9b5" font-family="Arial, Helvetica, sans-serif" font-size="22">Open to a 6-month PFE internship</text>
+</svg>
