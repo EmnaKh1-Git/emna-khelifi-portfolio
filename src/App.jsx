@@ -1,6 +1,7 @@
 import { portfolio } from './data/portfolio.js'
 import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
+import AskEmnaWidget from './components/AskEmnaWidget.jsx'
 import ScrollProgress from './components/ScrollProgress.jsx'
 import ContactSection from './sections/ContactSection.jsx'
 import AboutSection from './sections/AboutSection.jsx'
@@ -26,6 +27,7 @@ function App() {
         <ContactSection />
       </main>
       <Footer />
+      <AskEmnaWidget />
     </>
   )
 }

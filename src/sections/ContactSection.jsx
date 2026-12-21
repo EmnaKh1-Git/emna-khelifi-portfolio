@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Mail, MapPin, Send } from 'lucide-react'
 import emailjs from '@emailjs/browser'
 import { portfolio } from '../data/portfolio.js'
@@ -13,10 +13,19 @@ const emailJsConfig = {
 
 function ContactSection() {
   const [fields, setFields] = useState(initialFields)
+  const [honeypot, setHoneypot] = useState('')
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isCooldown, setIsCooldown] = useState(false)
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const formRef = useRef(null)
+  const cooldownTimeoutRef = useRef(null)
+
+  useEffect(() => () => {
+    if (cooldownTimeoutRef.current) {
+      clearTimeout(cooldownTimeoutRef.current)
+    }
+  }, [])
 
   function validate() {
     const nextErrors = {}
@@ -26,8 +35,6 @@ function ContactSection() {
 
     if (!name) {
       nextErrors.name = 'Please enter your name.'
-    } else if (name.length < 2) {
-      nextErrors.name = 'Name must be at least 2 characters.'
     }
 
     if (!email) {
@@ -38,6 +45,8 @@ function ContactSection() {
 
     if (!message) {
       nextErrors.message = 'Please enter a message.'
+    } else if (fields.message.length > 1000) {
+      nextErrors.message = 'Your message must be no more than 1000 characters.'
     } else if (message.length < 10) {
       nextErrors.message = 'Your message must be at least 10 characters.'
     }
@@ -50,11 +59,25 @@ function ContactSection() {
     const { name, value } = event.target
     setFields((currentFields) => ({ ...currentFields, [name]: value }))
     setErrors((currentErrors) => ({ ...currentErrors, [name]: '' }))
-    setStatus({ type: 'idle', message: '' })
+    setStatus((currentStatus) => (
+      isCooldown && currentStatus.type === 'success'
+        ? currentStatus
+        : { type: 'idle', message: '' }
+    ))
   }
 
   async function handleSubmit(event) {
     event.preventDefault()
+
+    if (isSubmitting || isCooldown) {
+      return
+    }
+
+    if (honeypot) {
+      completeSubmission()
+      return
+    }
+
     const nextErrors = validate()
 
     if (Object.keys(nextErrors).length > 0) {
@@ -64,6 +87,9 @@ function ContactSection() {
     }
 
     if (!emailJsConfig.serviceId || !emailJsConfig.templateId || !emailJsConfig.publicKey) {
+      console.error(
+        'EmailJS contact form is not configured. Set VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, and VITE_EMAILJS_PUBLIC_KEY.',
+      )
       setStatus({
         type: 'error',
         message: 'The contact form is not configured yet. Please email me directly.',
@@ -75,16 +101,18 @@ function ContactSection() {
     setStatus({ type: 'sending', message: 'Sending your message…' })
 
     try {
-      await emailjs.sendForm(
+      await emailjs.send(
         emailJsConfig.serviceId,
         emailJsConfig.templateId,
-        formRef.current,
+        {
+          from_name: fields.name.trim(),
+          from_email: fields.email.trim(),
+          message: fields.message.trim(),
+        },
         emailJsConfig.publicKey,
       )
 
-      setFields(initialFields)
-      setErrors({})
-      setStatus({ type: 'success', message: 'Thanks for reaching out. Your message has been sent.' })
+      completeSubmission()
     } catch (error) {
       console.error('EmailJS contact form submission failed:', error)
       setStatus({
@@ -94,6 +122,18 @@ function ContactSection() {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  function completeSubmission() {
+    setFields(initialFields)
+    setHoneypot('')
+    setErrors({})
+    setStatus({ type: 'success', message: 'Thanks for reaching out. Your message has been sent.' })
+    setIsCooldown(true)
+    cooldownTimeoutRef.current = setTimeout(() => {
+      setIsCooldown(false)
+      cooldownTimeoutRef.current = null
+    }, 30000)
   }
 
   return (
@@ -128,6 +168,16 @@ function ContactSection() {
         </div>
 
         <form className="contact-form" ref={formRef} onSubmit={handleSubmit} noValidate>
+          <input
+            className="contact-honeypot"
+            type="text"
+            name="website"
+            value={honeypot}
+            onChange={(event) => setHoneypot(event.target.value)}
+            tabIndex="-1"
+            autoComplete="off"
+            aria-hidden="true"
+          />
           <div className="form-field">
             <label htmlFor="contact-name">Name</label>
             <input
@@ -172,9 +222,11 @@ function ContactSection() {
             />
             {errors.message && <p className="form-error" id="contact-message-error">{errors.message}</p>}
           </div>
-          <button className="button button-primary contact-submit" type="submit" disabled={isSubmitting}>
+          <button className="button button-primary contact-submit" type="submit" disabled={isSubmitting || isCooldown}>
             {isSubmitting ? 'Sending…' : 'Send message'}
-            {!isSubmitting && <Send size={15} aria-hidden="true" />}
+            {isSubmitting
+              ? <span className="contact-spinner" aria-hidden="true" />
+              : !isCooldown && <Send size={15} aria-hidden="true" />}
           </button>
           <p className={`form-status is-${status.type}`} role="status" aria-live="polite">
             {status.message}

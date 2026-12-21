@@ -1,8 +1,12 @@
 import { motion, useReducedMotion } from 'framer-motion'
+import { Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import SectionHeading from '../components/SectionHeading.jsx'
+import QuickSummaryPanel from '../components/QuickSummaryPanel.jsx'
 
 function AboutSection({ about, bio }) {
   const reduceMotion = useReducedMotion()
+  const [isSummaryExpanded, setIsSummaryExpanded] = useState(false)
 
   return (
     <section className="content-section about-section" id="about" aria-labelledby="about-heading">
@@ -31,6 +35,22 @@ function AboutSection({ about, bio }) {
           transition={{ duration: 0.6, delay: 0.08, ease: 'easeOut' }}
         >
           <p className="about-intro">{bio}</p>
+          <button
+            className="quick-summary-toggle"
+            type="button"
+            aria-expanded={isSummaryExpanded}
+            aria-controls="profile-summary"
+            onClick={() => setIsSummaryExpanded((expanded) => !expanded)}
+          >
+            <Sparkles size={15} aria-hidden="true" />
+            Summarize my profile
+          </button>
+          <QuickSummaryPanel
+            id="profile-summary"
+            summary={about.summary}
+            expanded={isSummaryExpanded}
+            reduceMotion={reduceMotion}
+          />
           <div className="about-stats" role="group" aria-label="Quick facts">
             {about.stats.map((stat) => (
               <div className="about-stat" key={stat.label}>

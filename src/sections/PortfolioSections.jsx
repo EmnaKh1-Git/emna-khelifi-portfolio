@@ -1,8 +1,11 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Sparkles } from 'lucide-react'
 import { Atom, Code2, Database, GraduationCap, Server, Terminal, Wrench } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import SectionHeading from '../components/SectionHeading.jsx'
+import ProjectMediaGallery from '../components/ProjectMediaGallery.jsx'
+import QuickSummaryPanel from '../components/QuickSummaryPanel.jsx'
+import { requestAssistant } from '../services/assistant.js'
 
 const skillIcons = {
   Frontend: Code2,
@@ -66,11 +69,79 @@ export function SkillsSection({ skills }) {
 
 export function ProjectsSection({ projects }) {
   const [activeCategory, setActiveCategory] = useState('All')
+  const [expandedProjects, setExpandedProjects] = useState(() => new Set())
+  const [expandedAiProjects, setExpandedAiProjects] = useState(() => new Set())
+  const [loadingAiProjects, setLoadingAiProjects] = useState(() => new Set())
+  const [aiSummaries, setAiSummaries] = useState({})
+  const [aiSummaryErrors, setAiSummaryErrors] = useState({})
+  const aiSummaryRequestsRef = useRef(new Set())
   const reduceMotion = useReducedMotion()
   const categories = ['All', ...new Set(projects.map((project) => project.category))]
   const visibleProjects = activeCategory === 'All'
     ? projects
     : projects.filter((project) => project.category === activeCategory)
+
+  function toggleProjectSummary(projectName) {
+    setExpandedProjects((currentProjects) => {
+      const nextProjects = new Set(currentProjects)
+
+      if (nextProjects.has(projectName)) {
+        nextProjects.delete(projectName)
+      } else {
+        nextProjects.add(projectName)
+      }
+
+      return nextProjects
+    })
+  }
+
+  function toggleAiSummary(project) {
+    const isExpanded = expandedAiProjects.has(project.id)
+
+    setExpandedAiProjects((currentProjects) => {
+      const nextProjects = new Set(currentProjects)
+
+      if (isExpanded) {
+        nextProjects.delete(project.id)
+      } else {
+        nextProjects.add(project.id)
+      }
+
+      return nextProjects
+    })
+
+    if (isExpanded || aiSummaries[project.id] || aiSummaryRequestsRef.current.has(project.id)) {
+      return
+    }
+
+    aiSummaryRequestsRef.current.add(project.id)
+    setLoadingAiProjects((currentProjects) => new Set(currentProjects).add(project.id))
+    setAiSummaryErrors((currentErrors) => {
+      const nextErrors = { ...currentErrors }
+      delete nextErrors[project.id]
+      return nextErrors
+    })
+
+    requestAssistant({ mode: 'summarize', projectId: project.id })
+      .then((answer) => {
+        setAiSummaries((currentSummaries) => ({ ...currentSummaries, [project.id]: answer }))
+      })
+      .catch(() => {
+        setAiSummaryErrors((currentErrors) => ({
+          ...currentErrors,
+          [project.id]: 'The AI is busy or unavailable right now. Here’s the quick summary instead.',
+        }))
+        setExpandedProjects((currentProjects) => new Set(currentProjects).add(project.name))
+      })
+      .finally(() => {
+        aiSummaryRequestsRef.current.delete(project.id)
+        setLoadingAiProjects((currentProjects) => {
+          const nextProjects = new Set(currentProjects)
+          nextProjects.delete(project.id)
+          return nextProjects
+        })
+      })
+  }
 
   return (
     <section className="content-section" id="projects" aria-labelledby="work-heading">
@@ -90,55 +161,139 @@ export function ProjectsSection({ projects }) {
       </div>
       <motion.div className="project-grid" layout={!reduceMotion}>
         <AnimatePresence mode="popLayout">
-          {visibleProjects.map((project) => (
-            <motion.article
-              className="project-card"
-              key={project.name}
-              layout={!reduceMotion}
-              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? undefined : { opacity: 0, y: 12 }}
-              whileHover={reduceMotion ? undefined : { y: -5 }}
-              transition={{ duration: 0.24, ease: 'easeOut' }}
-            >
-              <div className="project-thumbnail">
-                {project.image && (
-                  <img
-                    src={project.image}
-                    alt={project.imageAlt ?? `${project.name} preview`}
-                    loading="lazy"
-                    decoding="async"
+          {visibleProjects.map((project, index) => {
+            const summaryId = `project-summary-${index}`
+            const isSummaryExpanded = expandedProjects.has(project.name)
+
+            return (
+              <motion.article
+                className="project-card"
+                key={project.name}
+                layout={!reduceMotion}
+                initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: 12 }}
+                whileHover={reduceMotion ? undefined : { y: -5 }}
+                transition={{ duration: 0.24, ease: 'easeOut' }}
+              >
+                <ProjectMediaGallery
+                  id={`project-media-${project.id}`}
+                  media={project.media}
+                  projectName={project.name}
+                  fallbackImage={project.image}
+                  fallbackAlt={project.imageAlt}
+                />
+                <div className="project-card-content">
+                  <div className="project-card-heading">
+                    <div className="project-card-title">
+                      <h3>{project.name}</h3>
+                      {project.subtitle && <p className="project-subtitle">{project.subtitle}</p>}
+                    </div>
+                    <div className="project-card-badges">
+                      <span className="project-category">{project.category}</span>
+                      {project.featured && <span className="project-featured">Featured</span>}
+                    </div>
+                  </div>
+                  <p className="project-tag">{project.tag}</p>
+                  <p className="project-description">{project.description}</p>
+                  <button
+                    className="quick-summary-toggle ai-summary-toggle"
+                    type="button"
+                    aria-expanded={expandedAiProjects.has(project.id)}
+                    aria-controls={`ai-summary-${project.id}`}
+                    onClick={() => toggleAiSummary(project)}
+                  >
+                    <Sparkles size={15} aria-hidden="true" />
+                    AI summary
+                  </button>
+                  {expandedAiProjects.has(project.id) && (
+                    <div
+                      className="ai-project-summary"
+                      id={`ai-summary-${project.id}`}
+                      aria-busy={loadingAiProjects.has(project.id)}
+                    >
+                      {loadingAiProjects.has(project.id) && <SummarySkeleton />}
+                      {aiSummaries[project.id] && (
+                        <>
+                          <TypingAnswer answer={aiSummaries[project.id]} />
+                          <p className="ai-generated-note">AI-generated from my portfolio content.</p>
+                        </>
+                      )}
+                      {aiSummaryErrors[project.id] && (
+                        <p className="ai-summary-error" role="status">
+                          {aiSummaryErrors[project.id]}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <button
+                    className="quick-summary-toggle"
+                    type="button"
+                    aria-expanded={isSummaryExpanded}
+                    aria-controls={summaryId}
+                    onClick={() => toggleProjectSummary(project.name)}
+                  >
+                    <Sparkles size={15} aria-hidden="true" />
+                    Quick summary
+                  </button>
+                  <QuickSummaryPanel
+                    id={summaryId}
+                    summary={project.summary}
+                    expanded={isSummaryExpanded}
+                    reduceMotion={reduceMotion}
                   />
-                )}
-              </div>
-              <div className="project-card-content">
-                <div className="project-card-heading">
-                  <div className="project-card-title">
-                    <h3>{project.name}</h3>
-                    {project.subtitle && <p className="project-subtitle">{project.subtitle}</p>}
-                  </div>
-                  <div className="project-card-badges">
-                    <span className="project-category">{project.category}</span>
-                    {project.featured && <span className="project-featured">Featured</span>}
-                  </div>
+                  <ul className="project-tech-list" aria-label={`${project.name} technologies`}>
+                    {project.technologies.map((technology) => <li key={technology}>{technology}</li>)}
+                  </ul>
+                  {(project.liveUrl || project.githubUrl) && (
+                    <div className="project-actions">
+                      <ProjectAction label="Live Demo" url={project.liveUrl} />
+                      <ProjectAction label="GitHub" url={project.githubUrl} />
+                    </div>
+                  )}
                 </div>
-                <p className="project-tag">{project.tag}</p>
-                <p className="project-description">{project.description}</p>
-                <ul className="project-tech-list" aria-label={`${project.name} technologies`}>
-                  {project.technologies.map((technology) => <li key={technology}>{technology}</li>)}
-                </ul>
-                {(project.liveUrl || project.githubUrl) && (
-                  <div className="project-actions">
-                    <ProjectAction label="Live Demo" url={project.liveUrl} />
-                    <ProjectAction label="GitHub" url={project.githubUrl} />
-                  </div>
-                )}
-              </div>
-            </motion.article>
-          ))}
+              </motion.article>
+            )
+          })}
         </AnimatePresence>
       </motion.div>
     </section>
+  )
+}
+
+function SummarySkeleton() {
+  return (
+    <div className="ai-summary-skeleton" role="status" aria-label="Generating AI summary">
+      <span className="visually-hidden">Generating AI summary…</span>
+      <span className="ai-summary-skeleton-line" aria-hidden="true" />
+      <span className="ai-summary-skeleton-line" aria-hidden="true" />
+      <span className="ai-summary-skeleton-line is-short" aria-hidden="true" />
+    </div>
+  )
+}
+
+function TypingAnswer({ answer }) {
+  const [displayedAnswer, setDisplayedAnswer] = useState('')
+
+  useEffect(() => {
+    let position = 0
+    const intervalId = window.setInterval(() => {
+      position = Math.min(position + 4, answer.length)
+      setDisplayedAnswer(answer.slice(0, position))
+
+      if (position === answer.length) {
+        window.clearInterval(intervalId)
+      }
+    }, 20)
+
+    return () => window.clearInterval(intervalId)
+  }, [answer])
+
+  return (
+    <>
+      <p className="ai-project-answer" aria-hidden="true">{displayedAnswer}</p>
+      <p className="visually-hidden" aria-live="polite">{answer}</p>
+    </>
   )
 }
 
